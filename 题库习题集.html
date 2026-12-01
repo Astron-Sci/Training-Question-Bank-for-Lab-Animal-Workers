@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>实验动物培训题库 · 练习</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--ink:#1c1f23;--muted:#6b7280;--line:#e5e7eb;--brand:#2563eb;--good:#16a34a;--bad:#dc2626;--warn:#b45309}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:22px 16px 60px}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:12px;flex-wrap:wrap}
+h1{font-size:17px;margin:0;font-weight:600}
+.sub{color:var(--muted);font-size:13px;margin-top:3px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 13px;color:var(--ink)}
+button:hover{border-color:#cbd5e1}
+button:disabled{opacity:.45;cursor:default}
+button.ghost{background:transparent}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
+.chip{border-radius:999px;padding:6px 13px;font-size:13px;border:1px solid var(--line);background:#fff;color:#475569}
+.chip.on{background:#eef2ff;border-color:#c7d2fe;color:#3730a3;font-weight:600}
+.bar{height:6px;background:#e8ebef;border-radius:99px;overflow:hidden;margin:0 0 16px}
+.bar i{display:block;height:100%;width:0;background:var(--brand);transition:width .25s}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:26px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.meta{display:flex;gap:10px;color:var(--muted);font-size:13px;margin-bottom:14px;flex-wrap:wrap;align-items:center}
+.tag{background:#fff7ed;color:var(--warn);border:1px solid #fed7aa;border-radius:6px;padding:1px 7px;font-size:12px}
+.q{font-size:18px;line-height:1.85;white-space:pre-wrap}
+.opts{list-style:none;padding:0;margin:20px 0 0;display:flex;flex-direction:column;gap:10px}
+.opt{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;padding:13px 16px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:16px;line-height:1.6}
+.opt:hover:not(:disabled){border-color:#c7d2fe;background:#f8faff}
+.opt .k{flex:0 0 26px;height:26px;border-radius:8px;background:#f1f5f9;color:#475569;font-weight:600;font-size:14px;display:flex;align-items:center;justify-content:center}
+.opt.sel{border-color:var(--brand);background:#eff6ff}
+.opt.sel .k{background:var(--brand);color:#fff}
+.opt.ok{border-color:#86efac;background:#f0fdf4}
+.opt.ok .k{background:var(--good);color:#fff}
+.opt.no{border-color:#fca5a5;background:#fef2f2}
+.opt.no .k{background:var(--bad);color:#fff}
+.actions{display:flex;gap:12px;margin-top:22px;flex-wrap:wrap}
+.actions button{flex:1;min-width:140px;padding:13px;font-size:16px;font-weight:600}
+.tf-t{color:var(--good);border-color:#bbf7d0;background:#f0fdf4}
+.tf-f{color:var(--bad);border-color:#fecaca;background:#fef2f2}
+.btn-main{background:var(--brand);border-color:var(--brand);color:#fff}
+.feedback{margin-top:18px;padding:14px 16px;border-radius:12px;font-size:15px;display:none}
+.feedback.ok{display:block;background:#f0fdf4;color:#166534;border:1px solid #bbf7d0}
+.feedback.no{display:block;background:#fef2f2;color:#991b1b;border:1px solid #fecaca}
+.note{margin-top:6px;font-size:14px;opacity:.9}
+footer{margin-top:14px;display:flex;justify-content:space-between;color:var(--muted);font-size:13px}
+.result{text-align:center;padding:34px 20px}
+.result h2{font-size:28px;margin:0 0 8px}
+.result p{color:var(--muted);margin:0 0 18px}
+.breakdown{display:flex;justify-content:center;gap:22px;margin:0 0 22px;flex-wrap:wrap}
+.breakdown div{font-size:14px;color:#475569}
+.breakdown b{display:block;font-size:20px;color:var(--ink)}
+@media (max-width:560px){.card{padding:20px 16px}.q{font-size:17px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1>福建省实验动物从业人员培训题库（A证）</h1><div class="sub" id="subtitle"></div></div>
+    <div class="toolbar">
+      <button class="ghost" id="btnNew">抽一套 50 题</button>
+      <button class="ghost" id="btnShuffle">随机顺序</button>
+      <button class="ghost" id="btnWrong">只练错题</button>
+      <button class="ghost" id="btnReset">重置</button>
+    </div>
+  </header>
+  <div class="chips" id="chips"></div>
+  <div class="bar"><i id="bar"></i></div>
+  <main id="app"></main>
+  <footer><span id="progress"></span><span id="score"></span></footer>
+</div>
+<script src="questions.js"></script>
+<script>
+(function(){
+  const ALL = window.BANK.questions;
+  const BY = {}; ALL.forEach(function(q){ BY[q.id] = q; });
+  const PLAN = {tf:10, single:30, multi:10};
+  const LS = 'exam-a-v2';
+  let state = load() || {mode:'bank', order:'seq', wrongOnly:false, chapter:'all', includeInvalid:false, idx:0, answers:{}, wrong:[], paper:null, paperStart:null};
+  if(!state.paper && state.mode === 'paper') state.mode = 'bank';
+
+  const CH = [{k:'tf',n:'判断题'},{k:'single',n:'单选题'},{k:'multi',n:'多选题'}];
+  document.getElementById('subtitle').textContent = ALL.length + ' 题 · 判断 ' + ALL.filter(function(q){return q.type==='tf';}).length +
+    ' / 单选 ' + ALL.filter(function(q){return q.type==='single';}).length + ' / 多选 ' + ALL.filter(function(q){return q.type==='multi';}).length;
+
+  function load(){ try{ return JSON.parse(localStorage.getItem(LS)); }catch(e){ return null; } }
+  function save(){ localStorage.setItem(LS, JSON.stringify(state)); }
+  function shuffle(a){ for(var i=a.length-1;i>0;i--){var j=Math.random()*(i+1)|0;var t=a[i];a[i]=a[j];a[j]=t;} return a; }
+  function pick(type, n){
+    var pool = ALL.filter(function(q){ return q.type===type && q.valid; });
+    return shuffle(pool.slice()).slice(0, n).map(function(q){ return q.id; });
+  }
+  function newPaper(){
+    return pick('tf', PLAN.tf).concat(pick('single', PLAN.single), pick('multi', PLAN.multi));
+  }
+  function pool(){
+    if(state.mode === 'paper' && state.paper){
+      return state.paper.map(function(id){ return BY[id]; }).filter(Boolean);
+    }
+    var p = ALL.filter(function(q){ return state.includeInvalid || q.valid; });
+    if(state.chapter !== 'all') p = p.filter(function(q){ return q.type === state.chapter; });
+    if(state.wrongOnly) p = p.filter(function(q){ return state.wrong.indexOf(q.id) >= 0; });
+    if(state.order === 'rand') p = shuffle(p.slice());
+    return p;
+  }
+  function isRight(q, picked){
+    if(q.type === 'tf') return picked === q.answer;
+    if(q.type === 'single') return picked === q.answer;
+    var a = (Array.isArray(q.answer)?q.answer.slice():[q.answer]).sort().join('');
+    var b = (Array.isArray(picked)?picked.slice():[picked]).sort().join('');
+    return a === b;
+  }
+  function answerText(q){ return q.type==='tf' ? (q.answer?'正确（√）':'错误（×）') : (Array.isArray(q.answer)?q.answer.join(''):q.answer); }
+
+  function renderChips(){
+    var w = document.getElementById('chips'); w.innerHTML = '';
+    var b0 = document.createElement('button');
+    b0.className = 'chip' + (state.mode==='paper' ? ' on' : '');
+    b0.textContent = '模拟卷 50 题';
+    b0.onclick = function(){ startPaper(); };
+    w.appendChild(b0);
+    CH.forEach(function(c){
+      var b = document.createElement('button');
+      b.className = 'chip' + (state.mode==='bank' && state.chapter===c.k ? ' on' : '');
+      b.textContent = c.n;
+      b.onclick = function(){ state.mode='bank'; state.chapter=c.k; state.idx=0; save(); render(); };
+      w.appendChild(b);
+    });
+    var ba = document.createElement('button');
+    ba.className = 'chip' + (state.mode==='bank' && state.chapter==='all' ? ' on' : '');
+    ba.textContent = '全部';
+    ba.onclick = function(){ state.mode='bank'; state.chapter='all'; state.idx=0; save(); render(); };
+    w.appendChild(ba);
+    var inv = ALL.length - ALL.filter(function(q){return q.valid;}).length;
+    var bi = document.createElement('button');
+    bi.className = 'chip' + (state.includeInvalid ? ' on' : '');
+    bi.textContent = '含待校对（' + inv + '）';
+    bi.onclick = function(){ state.mode='bank'; state.includeInvalid = !state.includeInvalid; state.idx=0; save(); render(); };
+    w.appendChild(bi);
+  }
+
+  function startPaper(){
+    state.mode = 'paper'; state.paper = newPaper(); state.idx = 0;
+    state.answers = {}; state.wrongOnly = false; state.includeInvalid = false;
+    save(); render();
+  }
+
+  function advance(){ state.idx++; save(); render(); }
+
+  function render(){
+    renderChips();
+    var list = pool(), app = document.getElementById('app'), bar = document.getElementById('bar');
+    if(!list.length){
+      app.innerHTML = '<div class="card result"><h2>没有可练的题</h2><p>换个分类试试。</p></div>';
+      document.getElementById('progress').textContent=''; document.getElementById('score').textContent='';
+      return;
+    }
+    if(state.idx >= list.length){ finish(list); return; }
+    var q = list[state.idx], rec = state.answers[q.id];
+    bar.style.width = Math.round(state.idx/list.length*100) + '%';
+    document.getElementById('progress').textContent = (state.mode==='paper'?'本卷 ':'') + '第 ' + (state.idx+1) + ' / ' + list.length + ' 题';
+    document.getElementById('score').textContent = '已答 ' + Object.keys(state.answers).length + ' 题';
+    var typeName = {tf:'判断题', single:'单选题', multi:'多选题'}[q.type];
+
+    app.innerHTML = '<div class="card"><div class="meta"><span>' + q.chapter + '</span><span>' + typeName +
+      '</span><span>ID ' + q.id + '</span>' + (!q.valid?'<span class="tag">待校对</span>':'') + '</div>' +
+      '<div class="q"></div>' +
+      (q.type==='tf' ? '<div class="actions"><button class="tf-t" data-v="true">正确（√）</button><button class="tf-f" data-v="false">错误（×）</button></div>'
+        : '<ul class="opts" id="opts"></ul><div class="actions" id="submitWrap"><button class="btn-main" id="submit" disabled>提交答案</button></div>') +
+      '<div class="feedback" id="fb"></div><div class="actions" id="nextWrap" style="display:none"><button class="btn-main" id="next">下一题 →</button></div></div>';
+    app.querySelector('.q').textContent = q.stem;
+
+    if(!q.valid){
+      var fb0 = document.getElementById('fb');
+      fb0.className = 'feedback no';
+      fb0.textContent = '本题原文残缺或答案缺失，已标记待校对，可直接跳过。';
+      document.getElementById('nextWrap').style.display = 'flex';
+      document.getElementById('next').onclick = advance;
+      if(q.type !== 'tf' && q.options.length){
+        var ul0 = document.getElementById('opts');
+        q.options.forEach(function(o){
+          var li = document.createElement('li');
+          li.innerHTML = '<button class="opt" disabled><span class="k">' + o.key + '</span><span></span></button>';
+          li.querySelector('span:last-child').textContent = o.text;
+          ul0.appendChild(li);
+        });
+      }
+      return;
+    }
+
+    if(q.type === 'tf'){
+      Array.prototype.forEach.call(app.querySelectorAll('button[data-v]'), function(b){
+        b.onclick = function(){ submit(q, b.dataset.v === 'true'); };
+      });
+    } else {
+      var ul = document.getElementById('opts'), chosen = [];
+      q.options.forEach(function(o){
+        var li = document.createElement('li');
+        li.innerHTML = '<button class="opt" data-k="' + o.key + '"><span class="k">' + o.key + '</span><span></span></button>';
+        li.querySelector('span:last-child').textContent = o.text;
+        ul.appendChild(li);
+      });
+      Array.prototype.forEach.call(ul.querySelectorAll('.opt'), function(btn){
+        btn.onclick = function(){
+          if(btn.disabled) return;
+          var k = btn.dataset.k;
+          if(q.type === 'single'){ submit(q, k); return; }
+          chosen = chosen.indexOf(k) >= 0 ? chosen.filter(function(x){return x!==k;}) : chosen.concat(k);
+          Array.prototype.forEach.call(ul.querySelectorAll('.opt'), function(b){ b.classList.toggle('sel', chosen.indexOf(b.dataset.k)>=0); });
+          document.getElementById('submit').disabled = chosen.length === 0;
+        };
+      });
+      var sb = document.getElementById('submit');
+      if(sb) sb.onclick = function(){ submit(q, chosen); };
+    }
+    if(rec) showResult(q, rec.picked);
+    save();
+  }
+
+  function submit(q, picked){
+    if(state.answers[q.id]) return;
+    state.answers[q.id] = {picked:picked};
+    if(isRight(q, picked)) state.wrong = state.wrong.filter(function(id){return id!==q.id;});
+    else if(state.wrong.indexOf(q.id) < 0) state.wrong.push(q.id);
+    save(); showResult(q, picked);
+  }
+
+  function showResult(q, picked){
+    var ok = isRight(q, picked);
+    if(q.type === 'tf') Array.prototype.forEach.call(document.querySelectorAll('button[data-v]'), function(b){ b.disabled = true; });
+    else {
+      Array.prototype.forEach.call(document.querySelectorAll('.opt'), function(b){
+        b.disabled = true;
+        var k = b.dataset.k;
+        var isAns = Array.isArray(q.answer) ? q.answer.indexOf(k)>=0 : q.answer === k;
+        var isPick = Array.isArray(picked) ? picked.indexOf(k)>=0 : picked === k;
+        if(isAns) b.classList.add('ok'); else if(isPick) b.classList.add('no');
+        b.classList.remove('sel');
+      });
+      var sw = document.getElementById('submitWrap'); if(sw) sw.style.display = 'none';
+    }
+    var fb = document.getElementById('fb');
+    fb.className = 'feedback ' + (ok?'ok':'no');
+    fb.innerHTML = (ok?'✓ 答对了':'✗ 答错了，正确答案是 ' + answerText(q)) + (q.note?'<div class="note">补充：' + q.note + '</div>':'');
+    document.getElementById('nextWrap').style.display = 'flex';
+    document.getElementById('next').onclick = advance;
+    document.getElementById('score').textContent = '已答 ' + Object.keys(state.answers).length + ' 题';
+  }
+
+  function finish(list){
+    var done = 0, right = 0, by = {tf:[0,0], single:[0,0], multi:[0,0]};
+    list.forEach(function(q){
+      var rec = state.answers[q.id];
+      by[q.type][1]++;
+      if(rec){ done++; if(isRight(q, rec.picked)){ right++; by[q.type][0]++; } }
+    });
+    var rate = done ? Math.round(right/done*100) : 0;
+    document.getElementById('bar').style.width = '100%';
+    document.getElementById('progress').textContent = '完成';
+    var bd = '';
+    if(state.mode === 'paper'){
+      bd = '<div class="breakdown"><div><b>' + by.tf[0] + '/' + by.tf[1] + '</b>判断题</div>' +
+           '<div><b>' + by.single[0] + '/' + by.single[1] + '</b>单选题</div>' +
+           '<div><b>' + by.multi[0] + '/' + by.multi[1] + '</b>多选题</div></div>';
+    }
+    document.getElementById('app').innerHTML = '<div class="card result"><h2>' + rate + '%</h2>' +
+      '<p>' + (state.mode==='paper'?'本卷 ':'本组 ') + list.length + ' 题，已答 ' + done + ' 题，答对 ' + right + ' 题</p>' + bd +
+      '<div class="actions"><button id="again">' + (state.mode==='paper'?'再练这一套':'再来一遍') + '</button>' +
+      (state.mode==='paper'?'<button class="btn-main" id="newp">换一套新卷</button>':'<button class="ghost" id="wrongBtn">练错题（' + state.wrong.length + '）</button>') +
+      '</div></div>';
+    document.getElementById('again').onclick = function(){ state.idx=0; state.answers={}; save(); render(); };
+    var np = document.getElementById('newp');
+    if(np) np.onclick = startPaper;
+    var wb = document.getElementById('wrongBtn');
+    if(wb) wb.onclick = function(){ if(!state.wrong.length) return; state.wrongOnly=true; state.idx=0; save(); render(); };
+  }
+
+  document.getElementById('btnNew').onclick = startPaper;
+  document.getElementById('btnShuffle').onclick = function(e){
+    if(state.mode === 'paper'){ state.paper = shuffle(state.paper.slice()); state.idx=0; save(); render(); return; }
+    state.order = state.order==='rand'?'seq':'rand'; state.idx=0; save();
+    e.currentTarget.textContent = state.order==='rand'?'顺序练习':'随机顺序'; render();
+  };
+  document.getElementById('btnWrong').onclick = function(e){
+    if(state.mode === 'paper'){ state.mode='bank'; state.wrongOnly=true; state.idx=0; save(); render(); return; }
+    if(!state.wrong.length){ alert('还没有错题'); return; }
+    state.wrongOnly = !state.wrongOnly; state.idx=0; save();
+    e.currentTarget.textContent = state.wrongOnly?'练全部题':'只练错题'; render();
+  };
+  document.getElementById('btnReset').onclick = function(){
+    if(!confirm('清空作答复记录、错题本和当前模拟卷？')) return;
+    state = {mode:'bank', order:'seq', wrongOnly:false, chapter:'all', includeInvalid:false, idx:0, answers:{}, wrong:[], paper:null, paperStart:null};
+    save();
+    document.getElementById('btnShuffle').textContent='随机顺序';
+    document.getElementById('btnWrong').textContent='只练错题';
+    render();
+  };
+  render();
+  if(new URLSearchParams(location.search).get('paper') === '1' && state.mode !== 'paper') startPaper();
+})();
+</script>
+</body>
+</html>
